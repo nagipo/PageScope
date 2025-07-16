@@ -1,14 +1,18 @@
-FROM chromedp/headless-shell:latest as chrome
+FROM golang:1.24 AS builder
 
-FROM golang:1.24
 WORKDIR /app
 COPY . .
 
-# 如果你有 go mod
-RUN go mod tidy
-RUN go build -o crawler-heavy .
+# 可選：你用 chromedp 等 lib 時用這個靜態參數保平安
+RUN CGO_ENABLED=0 GOOS=linux go build -o go-heavy
 
-# 把 Chrome binary 搬進來
-COPY --from=chrome /headless-shell /usr/bin/google-chrome
+# 🚀 第二階段：用 distroless 做出超小 image
+FROM gcr.io/distroless/static:nonroot
 
-CMD ["./crawler-heavy"]
+WORKDIR /
+COPY --from=builder /app/go-heavy /go-heavy
+
+# 用非 root 使用者執行
+USER nonroot
+
+ENTRYPOINT ["/go-heavy"]
