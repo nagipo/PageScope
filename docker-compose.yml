@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:17.5
+    container_name: postgre-pageScope
+    env_file:
+      - ./env/postgres.env
+    volumes:
+      - postgresdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - java-api
+
+  java-api:
+    build:
+      context: ./java-api
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    container_name: java-api_pageScope
+    environment:
+      - REDIS_HOST=redis
+      - MQ_HOST=rabbitmq
+    depends_on:
+      - redis
+      - rabbitmq
+      - postgres
+
+  go-fast-crawler:
+    build:
+      context: ./go-fast
+      dockerfile: Dockerfile
+    container_name: go-fast-crawler_pageScope
+    environment:
+      - MQ_HOST=rabbitmq
+    depends_on:
+      - rabbitmq
+
+  go-heavy-crawler:
+    build:
+      context: ./go-heavy
+      dockerfile: Dockerfile
+    container_name: go-heavy-crawler_pageScope
+    environment:
+      - MQ_HOST=rabbitmq
+      - CHROME_PATH=/usr/bin/google-chrome
+    depends_on:
+      - rabbitmq
+
+  redis:
+    image: redis:8.0.3-alpine3.21
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:4.1.2-management
+    ports:
+      - "5672:5672"       # AMQP port
+      - "15672:15672"     # Web UI
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: password
+volumes:
+  postgresdata:
